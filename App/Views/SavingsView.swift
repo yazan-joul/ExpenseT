@@ -10,6 +10,7 @@ struct SavingsView: View {
     @State private var editingJamiya: Jamiya?
     @State private var creatingJamiya = false
     @State private var snapshotAccount: Account?
+    @EnvironmentObject private var router: AppRouter
 
     private var funds: [Account] { accounts.filter { $0.kind == .childSavings || $0.kind == .pension } }
 
@@ -35,13 +36,18 @@ struct SavingsView: View {
                                 Spacer()
                                 if let b = a.estimatedBalance {
                                     Text(Money.format(b)).monospacedDigit()
+                                } else if a.kind == .cash {
+                                    Button("Count cash") { router.showCashCount = true }
+                                        .font(.caption.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
                                 } else {
                                     Text("—").foregroundStyle(.secondary)
                                 }
                             }
                             .font(.subheadline)
+                            .contentShape(Rectangle())
+                            .onTapGesture { if a.kind == .cash { router.showCashCount = true } }
                         }
-                        Text("Bank balance comes from the latest Discount import. Cash = ATM withdrawals − cash spending (set an exact amount with “Update balance”).")
+                        Text("Bank balance comes from the latest Discount import. Cash = your last wallet count + ATM withdrawals − cash you logged since. Tap Cash to count.")
                             .font(.caption2).foregroundStyle(.secondary)
                     }
 
@@ -56,7 +62,8 @@ struct SavingsView: View {
             .navigationTitle("Savings")
             .toolbar {
                 Menu {
-                    ForEach(accounts.filter { [.bank, .cash, .childSavings, .pension].contains($0.kind) }) { a in
+                    Button("Count cash") { router.showCashCount = true }
+                    ForEach(accounts.filter { [.bank, .childSavings, .pension].contains($0.kind) }) { a in
                         Button("Update \(a.name) balance") { snapshotAccount = a }
                     }
                 } label: { Image(systemName: "square.and.pencil") }

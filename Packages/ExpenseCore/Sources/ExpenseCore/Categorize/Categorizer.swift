@@ -32,6 +32,7 @@ public enum DefaultCategories {
         .init(name: "Travel", symbol: "airplane", colorHex: "#00ACC1", isIncome: false),
         .init(name: "Personal Care", symbol: "comb", colorHex: "#FF8A65", isIncome: false),
         .init(name: "Other", symbol: "ellipsis.circle", colorHex: "#9E9E9E", isIncome: false),
+        .init(name: "Untracked cash", symbol: "banknote.fill", colorHex: "#A1887F", isIncome: false),
         .init(name: uncategorized, symbol: "questionmark.circle", colorHex: "#B0B0B0", isIncome: false),
         .init(name: "Salary & Income", symbol: "arrow.down.circle", colorHex: "#2E7D32", isIncome: true),
         .init(name: "Refunds", symbol: "arrow.uturn.backward.circle", colorHex: "#43A047", isIncome: true),
@@ -40,7 +41,7 @@ public enum DefaultCategories {
     ]
 
     public static var expenseNames: [String] {
-        all.filter { !$0.isIncome && $0.name != "Transfers" && $0.name != "Savings" && $0.name != uncategorized }.map(\.name)
+        all.filter { !$0.isIncome && !["Transfers", "Savings", "Untracked cash", uncategorized].contains($0.name) }.map(\.name)
     }
 }
 

@@ -74,6 +74,15 @@ Application Support again. The Mac must be on (asleep is fine) and Xcode signed 
   action **Log Expense** with Amount and Merchant from the Shortcut Input and Account = Max.
   When you import the Max statement, these entries merge with the matching lines (±₪1, ±3 days).
 
+## Cash
+- **Count cash** (Overview cash card, Savings › Cash, or Settings): type what's in your wallet. ExpenseT compares
+  it with last count + ATM withdrawals − cash you logged. A shortfall is logged as one "Untracked cash" expense;
+  a surplus is either "Cash received" or just a balance fix.
+- The Overview cash card shows this month's cash from ATMs vs cash spending you logged.
+- A reminder to count arrives every Friday at 9:00 (Settings › Cash to turn off).
+- Import preview also checks bank balances line by line and against your previous statement, and says how much
+  money moved in lines the file doesn't list.
+
 ## AI categorization (optional)
 More › AI categorization › paste an Anthropic API key (console.anthropic.com). Only merchant names
 the app doesn't recognize are sent to `claude-haiku-5-5` — never amounts, dates or account details.

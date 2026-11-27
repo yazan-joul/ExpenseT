@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import SwiftData
 import ExpenseCore
 
@@ -18,6 +19,7 @@ final class AppRouter: ObservableObject {
     @Published var selectedTab: Tab = .overview
     @Published var showSettings = false
     @Published var showImporter = false
+    @Published var showCashCount = false
 
     enum Tab: Hashable { case overview, budgets, transactions, reports, savings }
 
@@ -34,6 +36,8 @@ final class AppRouter: ObservableObject {
                 openQuickAdd(account == "card" ? .creditCard : account == "bank" ? .bank : .cash)
             case "import":
                 showImporter = true
+            case "cashcount":
+                showCashCount = true
             default:
                 break
             }
@@ -61,6 +65,7 @@ struct ExpenseTApp: App {
 
     init() {
         ExpenseTShortcuts.updateAppShortcutParameters()
+        UNUserNotificationCenter.current().delegate = NotificationRouter.shared
     }
 
     var body: some Scene {
@@ -68,6 +73,10 @@ struct ExpenseTApp: App {
             RootView()
                 .environmentObject(router)
                 .onOpenURL { router.handle(url: $0) }
+                .task {
+                    Store.repairCashMirrors()
+                    await Reminders.setUpOnFirstRun()
+                }
                 #if DEBUG
                 .task { DebugHooks.run(router) }
                 #endif

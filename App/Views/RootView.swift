@@ -33,6 +33,9 @@ struct RootView: View {
         .sheet(isPresented: $router.showSettings) {
             MoreView()
         }
+        .sheet(isPresented: $router.showCashCount) {
+            CashCountView()
+        }
         .fileImporter(isPresented: $router.showImporter, allowedContentTypes: ImportTypes.all, allowsMultipleSelection: false) { result in
             if case .success(let urls) = result, let url = urls.first { router.importFile(url) }
         }

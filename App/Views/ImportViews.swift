@@ -84,8 +84,17 @@ struct ImportPreviewView: View {
     }
 
     @ViewBuilder private var checksSection: some View {
-        if !session.statement.totalChecks.isEmpty || session.statement.latestBalance != nil {
+        if !session.statement.totalChecks.isEmpty || session.statement.latestBalance != nil || session.hasRunningBalance {
             Section("Checks") {
+                if session.hasRunningBalance { balanceChainRow }
+                if session.continuityKnown {
+                    if let g = session.continuityGap {
+                        checkRow(ok: false, title: "Gap since your last statement",
+                                 detail: "\(Money.format(abs(g.amount))) \(g.amount < 0 ? "left" : "came into") the account between \(g.from.date().formatted(.dateTime.day().month(.abbreviated))) and \(g.to.date().formatted(.dateTime.day().month(.abbreviated))) that no file you imported shows.")
+                    } else {
+                        checkRow(ok: true, title: "Continues from your last statement", detail: "The balance follows on from what ExpenseT already knew.")
+                    }
+                }
                 ForEach(session.statement.totalChecks, id: \.label) { c in
                     HStack {
                         Image(systemName: c.matches ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
@@ -99,6 +108,40 @@ struct ImportPreviewView: View {
                 if let b = session.statement.latestBalance {
                     LabeledContent("Balance on \(b.date.date().formatted(date: .abbreviated, time: .omitted))", value: Money.format(b.balance))
                 }
+            }
+        }
+    }
+
+    @ViewBuilder private var balanceChainRow: some View {
+        let breaks = session.balanceBreaks
+        if breaks.isEmpty {
+            checkRow(ok: true, title: "Balances add up line by line", detail: "Every line's balance follows from the one before.")
+        } else {
+            let out = breaks.map(\.difference).filter { $0 < 0 }.reduce(Decimal(0), +)
+            let inn = breaks.map(\.difference).filter { $0 > 0 }.reduce(Decimal(0), +)
+            DisclosureGroup {
+                ForEach(breaks, id: \.self) { b in
+                    HStack {
+                        Text(b.date.date().formatted(.dateTime.day().month(.abbreviated).year(.twoDigits))).font(.caption.monospacedDigit())
+                        Text("before “\(MerchantText.short(b.description, max: 20))”").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Spacer()
+                        Text(Money.format(b.difference, signed: true)).font(.caption.monospacedDigit())
+                    }
+                }
+            } label: {
+                checkRow(ok: false, title: "This file is missing some lines",
+                         detail: "\(Money.format(abs(out))) left the account\(inn > 0 ? " and \(Money.format(inn)) came in" : "") in \(breaks.count) places this file doesn't list. Bank \"recent transactions\" exports can skip lines; exporting the full account history for the period fixes it.")
+            }
+        }
+    }
+
+    private func checkRow(ok: Bool, title: String, detail: String) -> some View {
+        HStack(alignment: .top) {
+            Image(systemName: ok ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                .foregroundStyle(ok ? .green : .orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline)
+                Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

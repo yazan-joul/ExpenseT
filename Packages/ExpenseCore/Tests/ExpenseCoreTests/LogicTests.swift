@@ -193,3 +193,92 @@ struct InsightTests {
         #expect(!text.contains("amount"))
     }
 }
+
+struct CashLedgerTests {
+    let cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Asia/Jerusalem")!
+        return c
+    }()
+    func at(_ d: Int, _ h: Int) -> Date {
+        cal.date(from: DateComponents(year: 2026, month: 11, day: d, hour: h))!
+    }
+    func day(_ d: Int) -> LocalDate { LocalDate(year: 2026, month: 11, day: d) }
+
+    @Test func expectedUsesTimingRule() {
+        let countedAt = at(20, 18) // Friday 18:00, counted ₪500
+        let entries = [
+            // ATM the same day: already in the wallet when counted
+            CashEntry(amount: 300, date: day(20), createdAt: at(22, 9), kind: .transfer, isImported: true),
+            // ATM the next day: adds
+            CashEntry(amount: 200, date: day(21), createdAt: at(23, 9), kind: .transfer, isImported: true),
+            // Coffee logged before the count, same day: already gone
+            CashEntry(amount: -12, date: day(20), createdAt: at(20, 10), kind: .expense, isImported: false),
+            // Falafel logged after the count, same day: subtracts
+            CashEntry(amount: -25, date: day(20), createdAt: at(20, 21), kind: .expense, isImported: false),
+            // Logged on Sunday for Thursday: was already gone at the count
+            CashEntry(amount: -40, date: day(19), createdAt: at(22, 12), kind: .expense, isImported: false),
+            // Saturday purchase: subtracts
+            CashEntry(amount: -60, date: day(21), createdAt: at(21, 13), kind: .expense, isImported: false),
+        ]
+        let included = entries.filter { CashLedger.isAfterCount($0, countedAt: countedAt, calendar: cal) }.map(\.amount)
+        #expect(included == [200, -25, -60])
+        let e = CashLedger.expected(count: 500, countedAt: countedAt, entries: entries, calendar: cal)
+        #expect(e == 615)
+    }
+
+    @Test func gapActions() {
+        #expect(CashLedger.gap(expected: 800, counted: 500) == .shortfall(300))
+        #expect(CashLedger.gap(expected: 800, counted: 950) == .surplus(150))
+        #expect(CashLedger.gap(expected: 800, counted: Decimal(string: "800.5")!) == .match)
+    }
+
+    @Test func monthFlowCountsAtmAndLoggedSpending() {
+        let entries = [
+            CashEntry(amount: 2000, date: day(3), createdAt: at(4, 9), kind: .transfer, isImported: true),
+            CashEntry(amount: -500, date: day(5), createdAt: at(5, 9), kind: .expense, isImported: false),
+            CashEntry(amount: -150, date: day(9), createdAt: at(9, 9), kind: .expense, isImported: false),
+            CashEntry(amount: -1000, date: day(10), createdAt: at(10, 9), kind: .savings, isImported: false), // jamiya
+            CashEntry(amount: 1000, date: LocalDate(year: 2026, month: 10, day: 30), createdAt: at(1, 9), kind: .transfer, isImported: true),
+        ]
+        let f = CashLedger.monthFlow(entries, month: MonthKey(year: 2026, month: 11))
+        #expect(f.withdrawn == 2000)
+        #expect(f.logged == 650)
+        #expect(f.notLogged == 1350)
+    }
+}
+
+struct BalanceCheckTests {
+    let acct = AccountRef(kind: .bank, identifier: "1", suggestedName: "B")
+    func row(_ d: Int, _ amount: Decimal, _ bal: Decimal, _ desc: String = "x") -> ParsedTransaction {
+        ParsedTransaction(account: acct, date: LocalDate(year: 2026, month: 1, day: d), amount: amount, rawDescription: desc, balanceAfter: bal)
+    }
+
+    @Test func chainAcceptsEitherOrder() {
+        let oldestFirst = [row(1, -100, 900), row(2, 50, 950), row(3, -200, 750)]
+        #expect(BalanceCheck.chain(oldestFirst).isEmpty)
+        #expect(BalanceCheck.chain(Array(oldestFirst.reversed())).isEmpty)
+    }
+
+    @Test func chainFindsMissingLine() {
+        // A ₪30 line is missing between day 2 and day 3.
+        let rows = [row(1, -100, 900), row(2, 50, 950), row(3, -200, 720, "rent")]
+        let b = BalanceCheck.chain(rows)
+        #expect(b.count == 1)
+        #expect(b.first?.description == "rent")
+        #expect(b.first?.difference == -30)
+    }
+
+    @Test func continuityFindsGapBetweenFiles() {
+        let rows = [row(10, -100, 900), row(12, 50, 950)]
+        // Last statement said ₪1,000 on Jan 5; the new file covers Jan 10–12 and ends at ₪950 → consistent.
+        #expect(BalanceCheck.continuity(previousBalance: 1000, previousDate: LocalDate(year: 2026, month: 1, day: 5),
+                                        rows: rows, statementBalance: 950, statementDate: LocalDate(year: 2026, month: 1, day: 12)) == nil)
+        // If the last statement said ₪1,300, ₪300 of spending between Jan 5 and Jan 10 isn't in any file.
+        #expect(BalanceCheck.continuity(previousBalance: 1300, previousDate: LocalDate(year: 2026, month: 1, day: 5),
+                                        rows: rows, statementBalance: 950, statementDate: LocalDate(year: 2026, month: 1, day: 12)) == -300)
+        // Older file than what we know: not checked.
+        #expect(BalanceCheck.continuity(previousBalance: 5, previousDate: LocalDate(year: 2026, month: 2, day: 1),
+                                        rows: rows, statementBalance: 950, statementDate: LocalDate(year: 2026, month: 1, day: 12)) == nil)
+    }
+}

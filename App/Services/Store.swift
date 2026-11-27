@@ -123,6 +123,88 @@ enum Store {
         try? ctx.save()
     }
 
+    // MARK: Cash
+
+    static let untrackedCashCategory = "Untracked cash"
+    static let countNote = "Count"
+
+    static func cashEntries(_ cash: Account) -> [CashEntry] {
+        cash.txns.map { CashEntry(amount: $0.amount, date: $0.localDate, createdAt: $0.createdAt, kind: $0.kind, isImported: $0.source == .import) }
+    }
+
+    /// What should be in the wallet now, or nil before the first count.
+    static func expectedCash(_ cash: Account) -> Decimal? { cash.estimatedBalance }
+
+    enum SurplusChoice { case received, justFix }
+
+    /// Saves a wallet count. A shortfall is logged as "Untracked cash" spending; a surplus is logged as cash
+    /// received or just absorbed into the balance, as the user chose.
+    static func recordCashCount(_ counted: Decimal, surplus: SurplusChoice = .justFix, ctx: ModelContext = context) {
+        let cash = cashAccount(ctx)
+        let now = Date()
+        if let expected = expectedCash(cash) {
+            switch CashLedger.gap(expected: expected, counted: counted) {
+            case .shortfall(let x):
+                let t = logExpense(amount: x, merchant: "Untracked cash", category: untrackedCashCategory, account: cash,
+                                   date: now.addingTimeInterval(-1), notes: "Wallet count: expected \(Money.format(expected)), counted \(Money.format(counted))",
+                                   source: .manual, ctx: ctx)
+                t.createdAt = now.addingTimeInterval(-1) // part of this count, not after it
+            case .surplus(let x) where surplus == .received:
+                let t = logExpense(amount: x, merchant: "Cash received", category: "Salary & Income", account: cash,
+                                   date: now.addingTimeInterval(-1), kind: .income,
+                                   notes: "Wallet count: expected \(Money.format(expected)), counted \(Money.format(counted))",
+                                   source: .manual, ctx: ctx)
+                t.createdAt = now.addingTimeInterval(-1)
+            default:
+                break
+            }
+        }
+        ctx.insert(BalanceSnapshot(account: cash, date: now, balance: counted, note: countNote))
+        try? ctx.save()
+    }
+
+    /// The Cash-side entry for an ATM withdrawal on the bank statement.
+    static func makeCashMirror(for bank: Txn, cash: Account, ctx: ModelContext) -> Txn? {
+        guard let hash = bank.importHash else { return nil }
+        let m = Txn(account: cash, date: bank.date, amount: -bank.amount, rawDescription: "ATM withdrawal",
+                    merchant: "ATM withdrawal", category: "Transfers", kind: .transfer, source: .import)
+        m.importHash = hash + "|cash"
+        ctx.insert(m)
+        return m
+    }
+
+    static func isCashWithdrawal(_ t: Txn) -> Bool {
+        t.account?.kind == .bank && t.amount < 0
+            && BankLineClassifier.classify(description: t.rawDescription, amount: t.amount).isCashWithdrawal
+    }
+
+    /// Recreates missing Cash entries for ATM withdrawals and fixes their bank lines. Returns how many were added.
+    @discardableResult
+    static func repairCashMirrors(ctx: ModelContext = context) -> Int {
+        let all = (try? ctx.fetch(FetchDescriptor<Txn>())) ?? []
+        let hashes = Set(all.compactMap(\.importHash))
+        let cash = cashAccount(ctx)
+        var added = 0
+        for t in all where isCashWithdrawal(t) {
+            if t.kind != .transfer { t.kind = .transfer; t.categoryName = "Transfers"; t.needsReview = false }
+            if t.merchant != "ATM withdrawal → Cash" { t.merchant = "ATM withdrawal → Cash" }
+            if let h = t.importHash, !hashes.contains(h + "|cash"), makeCashMirror(for: t, cash: cash, ctx: ctx) != nil { added += 1 }
+        }
+        try? ctx.save()
+        return added
+    }
+
+    /// Deletes a transaction together with its linked ATM pair (bank line ↔ Cash entry).
+    static func deleteTxn(_ t: Txn, ctx: ModelContext = context) {
+        if let h = t.importHash {
+            let partner = h.hasSuffix("|cash") ? String(h.dropLast(5)) : h + "|cash"
+            let all = (try? ctx.fetch(FetchDescriptor<Txn>())) ?? []
+            for p in all where p.importHash == partner && p.id != t.id && (p.kind == .transfer) { ctx.delete(p) }
+        }
+        ctx.delete(t)
+        try? ctx.save()
+    }
+
     static func deleteAllData(ctx: ModelContext = context) {
         try? ctx.delete(model: Txn.self)
         try? ctx.delete(model: BalanceSnapshot.self)

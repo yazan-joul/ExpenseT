@@ -37,6 +37,26 @@ final class ImportSession: ObservableObject, Identifiable {
         rebuild()
     }
 
+    /// Lines whose printed running balance doesn't follow from the line before (bank files only).
+    lazy var balanceBreaks: [BalanceCheck.ChainBreak] = BalanceCheck.chain(statement.transactions)
+    var hasRunningBalance: Bool { statement.transactions.contains { $0.balanceAfter != nil } }
+
+    /// Money the transactions can't explain between your last known bank balance and this statement's.
+    var continuityGap: (amount: Decimal, from: LocalDate, to: LocalDate)? {
+        guard let lb = statement.latestBalance, let acct = accountMap[lb.account] else { return nil }
+        let end = lb.date
+        guard let prev = acct.snapshots.filter({ LocalDate($0.date) < end }).max(by: { $0.date < $1.date }) else { return nil }
+        let from = LocalDate(prev.date)
+        guard let gap = BalanceCheck.continuity(previousBalance: prev.balance, previousDate: from,
+                                                rows: statement.transactions.filter { $0.account == lb.account },
+                                                statementBalance: lb.balance, statementDate: end) else { return nil }
+        return (gap, from, end)
+    }
+    var continuityKnown: Bool {
+        guard let lb = statement.latestBalance, let acct = accountMap[lb.account] else { return false }
+        return acct.snapshots.contains { LocalDate($0.date) < lb.date }
+    }
+
     var newCount: Int { rows.filter { $0.status == .new }.count }
     var duplicateCount: Int { rows.filter { $0.status == .duplicate }.count }
     var mergeCount: Int { rows.filter { if case .merge = $0.status { return true }; return false }.count }
@@ -181,6 +201,16 @@ final class ImportSession: ObservableObject, Identifiable {
                 t.source = .import
                 existingHashes.insert(row.dedupKey)
                 merged += 1
+                // A hand-logged bank entry that turns out to be an ATM withdrawal: make it a transfer to Cash.
+                if p.isCashWithdrawal {
+                    t.kind = .transfer
+                    t.categoryName = "Transfers"
+                    t.merchant = "ATM withdrawal → Cash"
+                    t.needsReview = false
+                    if !existingHashes.contains(row.dedupKey + "|cash"), Store.makeCashMirror(for: t, cash: cash, ctx: ctx) != nil {
+                        existingHashes.insert(row.dedupKey + "|cash")
+                    }
+                }
             case .new:
                 guard !existingHashes.contains(row.dedupKey) else { dups += 1; continue }
                 let cat = row.categorization
@@ -208,15 +238,9 @@ final class ImportSession: ObservableObject, Identifiable {
                 inserted += 1
 
                 // ATM withdrawal: the money lands in your Cash account.
-                if p.isCashWithdrawal {
-                    let mirrorKey = row.dedupKey + "|cash"
-                    if !existingHashes.contains(mirrorKey) {
-                        let m = Txn(account: cash, date: p.date.date(), amount: -p.amount, rawDescription: "ATM withdrawal",
-                                    merchant: "ATM withdrawal", category: "Transfers", kind: .transfer, source: .import)
-                        m.importHash = mirrorKey
-                        ctx.insert(m)
-                        existingHashes.insert(mirrorKey)
-                    }
+                if p.isCashWithdrawal, !existingHashes.contains(row.dedupKey + "|cash"),
+                   Store.makeCashMirror(for: t, cash: cash, ctx: ctx) != nil {
+                    existingHashes.insert(row.dedupKey + "|cash")
                 }
             }
         }
@@ -227,6 +251,7 @@ final class ImportSession: ObservableObject, Identifiable {
             if !exists { ctx.insert(BalanceSnapshot(account: acct, date: day, balance: lb.balance, note: "From \(statement.provider.rawValue) statement")) }
         }
         try? ctx.save()
+        Store.repairCashMirrors(ctx: ctx)
         return Result(inserted: inserted, merged: merged, duplicates: dups, uncategorizedMerchants: uncategorized.sorted())
     }
 }

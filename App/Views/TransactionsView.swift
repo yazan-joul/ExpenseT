@@ -93,7 +93,7 @@ struct TransactionsView: View {
                                 Button { recategorizing = t } label: { Label("Category", systemImage: "tag") }.tint(.indigo)
                             }
                             .swipeActions(edge: .trailing) {
-                                Button(role: .destructive) { ctx.delete(t); try? ctx.save() } label: { Label("Delete", systemImage: "trash") }
+                                Button(role: .destructive) { Store.deleteTxn(t, ctx: ctx) } label: { Label("Delete", systemImage: "trash") }
                             }
                     }
                 } header: {
@@ -194,9 +194,12 @@ struct TransactionDetailView: View {
             }
             Section {
                 Button("Delete transaction", role: .destructive) {
-                    ctx.delete(txn)
-                    try? ctx.save()
+                    Store.deleteTxn(txn, ctx: ctx)
                     dismiss()
+                }
+            } footer: {
+                if txn.importHash != nil && txn.kind == .transfer && (txn.merchant.hasPrefix("ATM withdrawal")) {
+                    Text("This ATM withdrawal appears on both the bank and Cash accounts; deleting removes both.")
                 }
             }
         }

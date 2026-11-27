@@ -45,6 +45,12 @@ final class Account {
         case .creditCard, .debitCard:
             return nil
         default:
+            if kind == .cash, let snap = latestSnapshot {
+                // Cash: last wallet count + movements since, with the count-day timing rule.
+                let entries = txns.map { CashEntry(amount: $0.amount, date: $0.localDate, createdAt: $0.createdAt,
+                                                   kind: $0.kind, isImported: $0.source == .import) }
+                return CashLedger.expected(count: snap.balance, countedAt: snap.date, entries: entries)
+            }
             if let snap = latestSnapshot {
                 // Bank snapshots come from statement imports, so only add entries logged by hand since then.
                 let after = txns.filter { $0.date > snap.date && (kind != .bank || $0.source != .import) }

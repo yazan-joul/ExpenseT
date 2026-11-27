@@ -38,6 +38,7 @@ struct OverviewView: View {
     @Environment(\.categoryStyles) private var styles
     @Query(sort: \Txn.date, order: .reverse) private var txns: [Txn]
     @Query(sort: \Category.sortOrder) private var categories: [Category]
+    @Query(sort: \Account.sortOrder) private var accounts: [Account]
     @State private var offset = 0
 
     private var insightTxns: [InsightTxn] { txns.filter { $0.account?.kind.isSpendingAccount ?? true }.map(\.insight) }
@@ -89,6 +90,10 @@ struct OverviewView: View {
                              color: summary.net >= 0 ? .teal : .red, symbol: summary.net >= 0 ? "leaf" : "exclamationmark")
                     StatPill(label: "3-mo avg", value: Money.format(avgSame), symbol: "chart.bar")
                 }
+            }
+
+            if let cash = accounts.first(where: { $0.kind == .cash }) {
+                CashCard(cash: cash, month: month) { router.showCashCount = true }
             }
 
             // Where it went

@@ -93,15 +93,18 @@ fi
 cd "$PROJECT" || { log "ERROR: project folder not readable"; notify "Renewal failed: project folder not readable."; exit 1; }
 xcodegen generate -q || log "xcodegen failed (using existing project)"
 rm -rf "$BUILD"
-if ! xcodebuild -project ExpenseT.xcodeproj -scheme ExpenseT -configuration Release \
-        -destination "id=$DEVICE" -derivedDataPath "$BUILD" -allowProvisioningUpdates build \
-        | grep -E "error:|BUILD (SUCCEEDED|FAILED)"; then
-    :
-fi
+# Generic iOS destination: building doesn't need Xcode to see the phone (that failed once over Wi-Fi).
+build_out=$(xcodebuild -project ExpenseT.xcodeproj -scheme ExpenseT -configuration Release \
+        -destination 'generic/platform=iOS' -derivedDataPath "$BUILD" -allowProvisioningUpdates build 2>&1)
+echo "$build_out" | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u
 APP="$BUILD/Build/Products/Release-iphoneos/ExpenseT.app"
 if [ ! -d "$APP" ]; then
     log "ERROR: build failed — see above."
-    notify "Renewal failed: the build didn't succeed. Check ~/Library/Logs/ExpenseT-reinstall.log"
+    if echo "$build_out" | grep -qE "No Accounts|No profiles for"; then
+        notify "Renewal failed: Xcode is signed out. Open Xcode › Settings › Accounts and sign in with your Apple ID."
+    else
+        notify "Renewal failed: the build didn't succeed. Check ~/Library/Logs/ExpenseT-reinstall.log"
+    fi
     exit 1
 fi
 

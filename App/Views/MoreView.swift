@@ -13,6 +13,7 @@ struct MoreView: View {
     @State private var message: String?
     @State private var confirmWipe = false
     @State private var confirmRestore: URL?
+    @AppStorage(Reminders.enabledKey) private var cashReminder = false
 
     var body: some View {
         NavigationStack {
@@ -36,6 +37,21 @@ struct MoreView: View {
                     NavigationLink { CategoriesView() } label: { Label("Categories & budgets", systemImage: "tag") }
                     NavigationLink { RulesView() } label: { Label("Merchant rules", systemImage: "list.bullet.indent") }
                     NavigationLink { APIKeyView() } label: { Label("AI categorization (Claude)", systemImage: "sparkles") }
+                }
+
+                Section {
+                    Toggle(isOn: Binding(get: { cashReminder }, set: { on in
+                        Task { cashReminder = await Reminders.setEnabled(on) }
+                    })) {
+                        Label("Friday cash reminder", systemImage: "bell.badge")
+                    }
+                    Button { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { router.showCashCount = true } } label: {
+                        Label("Count cash now", systemImage: "banknote")
+                    }
+                } header: {
+                    Text("Cash")
+                } footer: {
+                    Text("Every Friday at 9:00 you'll be reminded to count your wallet. If notifications are off for ExpenseT, turn them on in iPhone Settings › Notifications.")
                 }
 
                 Section("Quick entry") {

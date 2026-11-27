@@ -46,7 +46,7 @@ if ! retry dc device info files --device "$DEVICE" --domain-type appDataContaine
     echo "• ExpenseT isn't installed — building and installing it…"
     cd "$PROJECT" && xcodegen generate -q
     rm -rf "$BUILD"
-    xcodebuild -project ExpenseT.xcodeproj -scheme ExpenseT -configuration Release -destination "id=$DEVICE" \
+    xcodebuild -project ExpenseT.xcodeproj -scheme ExpenseT -configuration Release '-destination' 'generic/platform=iOS' \
         -derivedDataPath "$BUILD" -allowProvisioningUpdates build | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
     [ -d "$BUILD/Build/Products/Release-iphoneos/ExpenseT.app" ] || die "Build failed."
     retry dc device install app --device "$DEVICE" "$BUILD/Build/Products/Release-iphoneos/ExpenseT.app" || die "Install failed."
