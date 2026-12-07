@@ -1,0 +1,12 @@
+Samples/
+.DS_Store
+*.xcodeproj/
+build/
+DerivedData/
+.build/
+.swiftpm/
+xcuserdata/
+# personal: never commit
+CLAUDE.md
+docs/PLAN.md
+Packages/ExpenseCore/Tests/ExpenseCoreTests/SampleFileTests.swift

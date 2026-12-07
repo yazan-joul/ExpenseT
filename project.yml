@@ -1,0 +1,96 @@
+name: ExpenseT
+options:
+  bundleIdPrefix: com.yazan
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    # Set your (free) Apple team in Xcode › Signing & Capabilities, or here.
+    DEVELOPMENT_TEAM: NR472BYSGF
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+packages:
+  ExpenseCore:
+    path: Packages/ExpenseCore
+
+targets:
+  ExpenseT:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+    dependencies:
+      - package: ExpenseCore
+      - target: ExpenseTWidgets
+        embed: true
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: ExpenseT
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        LSSupportsOpeningDocumentsInPlace: false
+        UIFileSharingEnabled: false
+        CFBundleURLTypes:
+          - CFBundleURLName: com.yazan.expenset
+            CFBundleURLSchemes: [expenset]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Bank or card statement
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - org.openxmlformats.spreadsheetml.sheet
+              - com.microsoft.excel.xls
+              - public.comma-separated-values-text
+          - CFBundleTypeName: ExpenseT backup
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.json]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yazan.expenset
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: NO
+
+  ExpenseTWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Shared
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: ExpenseT Controls
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yazan.expenset.controls
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_EXTENSION"
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+
+schemes:
+  ExpenseT:
+    build:
+      targets:
+        ExpenseT: all
+    run:
+      config: Debug
+    test:
+      config: Debug
