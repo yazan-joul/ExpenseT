@@ -242,9 +242,10 @@ struct CashLedgerTests {
             CashEntry(amount: 1000, date: LocalDate(year: 2026, month: 10, day: 30), createdAt: at(1, 9), kind: .transfer, isImported: true),
         ]
         let f = CashLedger.monthFlow(entries, month: MonthKey(year: 2026, month: 11))
-        #expect(f.withdrawn == 2000)
-        #expect(f.logged == 650)
-        #expect(f.notLogged == 1350)
+        #expect(f.cashIn == 2000)
+        #expect(f.spent == 650)
+        #expect(f.otherOut == 1000) // the Jamiya contribution is accounted for, not "not logged"
+        #expect(f.notLogged == 350)
     }
 }
 

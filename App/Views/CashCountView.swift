@@ -123,13 +123,20 @@ struct CashCard: View {
                 Text("Last counted \(snap.date.formatted(.relative(presentation: .named)))").font(.caption).foregroundStyle(.secondary)
             }
             HStack(spacing: 10) {
-                StatPill(label: "From ATMs", value: Money.format(flow.withdrawn.double), symbol: "arrow.down")
-                StatPill(label: "Logged spent", value: Money.format(flow.logged.double), symbol: "cart")
-                StatPill(label: "Not logged", value: Money.format(flow.notLogged.double),
-                         color: flow.notLogged > 0 ? .orange : .primary, symbol: "questionmark")
+                StatPill(label: "Cash in", value: Money.format(flow.cashIn.double), color: .green, symbol: "arrow.down")
+                StatPill(label: "Spent", value: Money.format(flow.spent.double), symbol: "cart")
+                StatPill(label: "Saved / other", value: Money.format(flow.otherOut.double), color: .teal, symbol: "banknote")
             }
             if cash.latestSnapshot == nil {
-                Text("Count your wallet once and ExpenseT will track what's left and what wasn't logged.")
+                if flow.notLogged > 0 {
+                    Label("About \(Money.format(flow.notLogged.double)) of this month's cash isn't logged — unless it's still in your wallet.",
+                          systemImage: "questionmark.circle")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+                Text("Count your wallet once; after that ExpenseT shows exactly what's missing at each count.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("\(month.longName). Missing cash shows up when you count your wallet.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

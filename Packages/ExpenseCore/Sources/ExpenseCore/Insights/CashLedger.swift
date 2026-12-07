@@ -31,12 +31,15 @@ public enum CashGap: Equatable, Sendable {
 }
 
 public struct CashMonthFlow: Sendable, Equatable {
-    /// Cash that came in from ATM withdrawals.
-    public let withdrawn: Decimal
+    /// Cash that came in: ATM withdrawals, Jamiya payouts, cash received.
+    public let cashIn: Decimal
     /// Cash spending you logged (net of refunds).
-    public let logged: Decimal
-    /// Rough "not logged yet" figure. Cash can carry over between months, so it's a hint, not a fact.
-    public var notLogged: Decimal { max(0, withdrawn - logged) }
+    public let spent: Decimal
+    /// Other cash that left: Jamiya contributions, deposits to the bank.
+    public let otherOut: Decimal
+    /// Rough "not logged yet" figure, assuming cash isn't kept from month to month. Only a hint before the
+    /// first wallet count; after that, counts are the source of truth.
+    public var notLogged: Decimal { max(0, cashIn - spent - otherOut) }
 }
 
 public enum CashLedger {
@@ -65,13 +68,12 @@ public enum CashLedger {
         return diff < 0 ? .shortfall(-diff) : .surplus(diff)
     }
 
-    /// ATM cash in vs logged cash spending for one month.
+    /// Cash in vs cash out (spending and other) for one month.
     public static func monthFlow(_ entries: [CashEntry], month: MonthKey) -> CashMonthFlow {
         let inMonth = entries.filter { $0.date.monthKey == month }
-        let withdrawn = inMonth.filter { $0.kind == .transfer && $0.isImported && $0.amount > 0 }
-            .reduce(Decimal(0)) { $0 + $1.amount }
-        let logged = inMonth.filter { $0.kind == .expense }
-            .reduce(Decimal(0)) { $0 - $1.amount }
-        return CashMonthFlow(withdrawn: withdrawn, logged: max(0, logged))
+        let cashIn = inMonth.filter { $0.kind != .expense && $0.amount > 0 }.reduce(Decimal(0)) { $0 + $1.amount }
+        let spent = inMonth.filter { $0.kind == .expense }.reduce(Decimal(0)) { $0 - $1.amount }
+        let otherOut = inMonth.filter { $0.kind != .expense && $0.amount < 0 }.reduce(Decimal(0)) { $0 - $1.amount }
+        return CashMonthFlow(cashIn: cashIn, spent: max(0, spent), otherOut: otherOut)
     }
 }

@@ -169,7 +169,7 @@ struct JamiyaCard: View {
             if !jamiya.payoutReceived {
                 Button("Mark payout received") { receivePayout() }.font(.subheadline)
             }
-            Text("Tap a month to mark it paid. Paying records a savings transfer (not an expense) from Cash.")
+            Text("Tap a month to mark it paid. It records ₪\(Money.format(jamiya.monthlyAmount).replacingOccurrences(of: "₪", with: "")) moving from Cash to savings (not spending); you'll see it in Transactions as \(jamiya.name).")
                 .font(.caption2).foregroundStyle(.secondary)
         }
     }
@@ -189,7 +189,9 @@ struct JamiyaCard: View {
             for t in all where t.importHash?.hasPrefix(tag) == true { ctx.delete(t) }
         } else {
             jamiya.paidMonths.append(n)
-            let date = jamiya.monthKey(number: n).firstDay.date()
+            // The current month is dated today (when the cash actually left); past months on their 1st.
+            let month = jamiya.monthKey(number: n)
+            let date = month == MonthKey(Date()) ? Date() : month.firstDay.date()
             let out = Txn(account: Store.cashAccount(ctx), date: date, amount: -jamiya.monthlyAmount, rawDescription: "Jamiya contribution \(n)",
                           merchant: jamiya.name, category: "Savings", kind: .savings, source: .manual)
             out.importHash = tag + ":out"

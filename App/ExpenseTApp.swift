@@ -75,6 +75,7 @@ struct ExpenseTApp: App {
                 .onOpenURL { router.handle(url: $0) }
                 .task {
                     Store.repairCashMirrors()
+                    Store.fixJamiyaDates()
                     await Reminders.setUpOnFirstRun()
                 }
                 #if DEBUG

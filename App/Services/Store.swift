@@ -194,6 +194,18 @@ enum Store {
         return added
     }
 
+    /// Jamiya months marked during their own month used to be dated the 1st; date them when they were marked.
+    static func fixJamiyaDates(ctx: ModelContext = context) {
+        let all = (try? ctx.fetch(FetchDescriptor<Txn>())) ?? []
+        var changed = false
+        for t in all where (t.importHash ?? "").hasPrefix("jamiya:") && !(t.importHash ?? "").contains(":payout")
+            && MonthKey(t.createdAt) == t.localDate.monthKey && t.createdAt > t.date.addingTimeInterval(86_400) {
+            t.date = t.createdAt
+            changed = true
+        }
+        if changed { try? ctx.save() }
+    }
+
     /// Deletes a transaction together with its linked ATM pair (bank line ↔ Cash entry).
     static func deleteTxn(_ t: Txn, ctx: ModelContext = context) {
         if let h = t.importHash {
