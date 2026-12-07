@@ -1,13 +1,29 @@
 # ExpenseT
 
-Personal expense tracker for iPhone (SwiftUI + SwiftData, iOS 18+). All data stays on the device.
+An expense tracker for iPhone that reads Israeli bank and credit card exports (Max, Cal, Discount), sorts the
+spending into categories and keeps track of cash. Data is stored on the phone, with no account and no server.
 
-## Layout
-- `Packages/ExpenseCore` — parsers (Max, Discount, Cal, CSV), dedup/matching, categorizer, insights, Claude client. No dependencies.
-- `App/` — SwiftUI app, SwiftData models, App Intents (Siri/Shortcuts).
-- `Widgets/` — Control Center controls (Log Cash / Log Card Expense).
-- `Shared/` — the intent used by both the app and the controls.
-- `project.yml` — XcodeGen spec (the `.xcodeproj` is generated, not committed).
+Built with SwiftUI and SwiftData (iOS 18+) with AI coding assistance (Claude Code).
+
+## Features
+- **Import statements:** Excel and CSV exports from Max, Cal and Discount, plus generic CSV files.
+  Importing overlapping files does not create duplicates.
+- **Categories:** merchants are categorized automatically, with your own rules. Optional AI help for unknown ones.
+- **Budgets:** a monthly budget per category, suggested from the last 3 months if you like.
+- **Reports:** monthly trends, top merchants, recurring charges and unusual purchases.
+- **Cash:** count your wallet and see what went unlogged.
+- **Savings:** account balances, an estimated net worth and a Jamiya (جمعية, a rotating savings circle).
+- **Quick entry:** Siri, Shortcuts, Control Center and the Action button.
+- **Your data:** JSON backup and restore, and CSV export.
+
+## How it's built
+- `Packages/ExpenseCore`: the logic, with no UI and no third-party libraries. Statement parsers, an Excel (`.xlsx`)
+  reader written on Apple's `Compression` and XML parsing, duplicate matching, categorizer, insights and cash ledger.
+  Covered by unit tests.
+- `App/`: SwiftUI screens, SwiftData models and App Intents (Siri and Shortcuts).
+- `Widgets/`: Control Center controls (Log Cash / Log Card Expense).
+- `Shared/`: the intent used by both the app and the controls.
+- `project.yml`: XcodeGen spec (the `.xcodeproj` is generated, not committed).
 
 ## Build & test
 ```bash
@@ -78,7 +94,8 @@ Application Support again. The Mac must be on (asleep is fine) and Xcode signed 
 - **Count cash** (Overview cash card, Savings › Cash, or Settings): type what's in your wallet. ExpenseT compares
   it with last count + ATM withdrawals − cash you logged. A shortfall is logged as one "Untracked cash" expense;
   a surplus is either "Cash received" or just a balance fix.
-- The Overview cash card shows this month's cash from ATMs vs cash spending you logged.
+- The Overview cash card shows this month's cash in (ATM, Jamiya payout, cash received), what you spent,
+  and what was saved or left another way.
 - A reminder to count arrives every Friday at 9:00 (Settings › Cash to turn off).
 - Import preview also checks bank balances line by line and against your previous statement, and says how much
   money moved in lines the file doesn't list.
@@ -89,4 +106,4 @@ the app doesn't recognize are sent to `claude-haiku-5-5` — never amounts, date
 Answers are saved as rules, so each merchant is asked about once.
 
 ## Debug flags (Debug builds, for the simulator)
-`-importDir <folder>`, `-previewFile <file>`, `-tab <home|transactions|insights|savings|more>`, `-quickAdd`, `-demoJamiya`, `-inMemoryStore`.
+`-importDir <folder>`, `-previewFile <file>`, `-tab <overview|budgets|transactions|reports|savings|settings>`, `-quickAdd`, `-demoJamiya`, `-inMemoryStore`.
